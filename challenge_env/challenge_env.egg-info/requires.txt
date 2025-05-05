@@ -1,0 +1,9 @@
+requests
+numpy
+torch
+mujoco
+gymnasium[mujoco]
+imageio
+opencv-python
+dm_control
+scipy

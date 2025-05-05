@@ -1,0 +1,15 @@
+Metadata-Version: 2.4
+Name: challenge_env
+Version: 0.1
+Author: Lennart Röstel, Felix Kroll, Johannes Pitz
+Requires-Dist: requests
+Requires-Dist: numpy
+Requires-Dist: torch
+Requires-Dist: mujoco
+Requires-Dist: gymnasium[mujoco]
+Requires-Dist: imageio
+Requires-Dist: opencv-python
+Requires-Dist: dm_control
+Requires-Dist: scipy
+Dynamic: author
+Dynamic: requires-dist
