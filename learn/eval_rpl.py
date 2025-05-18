@@ -1,24 +1,25 @@
-import numpy as np
-from learn.task_env import TaskEnv
+from learn.task_env import TaskEnv  # or task_env_N_arm
 from learn.residual_env_wrapper import ResidualEnvWrapper
-from learn.residual_policy import ResidualAgent
+from stable_baselines3 import TD3
 
-def evaluate(num_episodes=10):
-    env = TaskEnv(render_mode="human")
+def evaluate(num_episodes=5, render=True):
+    env = TaskEnv(render_mode="human")  # use "rgb_array" for saving frames
     wrapped_env = ResidualEnvWrapper(env)
-    agent = ResidualAgent(wrapped_env, model_path="residual_policy.zip")
+
+    model = TD3.load("residual_policy.zip")
 
     for ep in range(num_episodes):
         obs, _ = wrapped_env.reset()
-        done = False
         total_reward = 0
-
+        done = False
         while not done:
-            action = agent.predict(obs)
+            action, _ = model.predict(obs, deterministic=True)
             obs, reward, done, _, _ = wrapped_env.step(action)
             total_reward += reward
 
-        print(f"Episode {ep} total reward: {total_reward:.2f}")
+        print(f"Episode {ep + 1} | Total Reward: {total_reward:.2f}")
+
+    wrapped_env.close()
 
 if __name__ == "__main__":
     evaluate()
