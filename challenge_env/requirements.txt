@@ -7,3 +7,4 @@ imageio
 opencv-python
 dm_control
 scipy
+stable-baselines3[extra]

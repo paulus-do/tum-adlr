@@ -4,9 +4,9 @@ import gymnasium as gym
 from dm_control import mjcf
 import time
 
-from challenge_env.rendering import MujocoRenderer
-from challenge_env.scene import build_scene
-from challenge_env.task_utils import TaskManager
+from challenge_env.challenge_env.rendering import MujocoRenderer
+from challenge_env.challenge_env.scene import build_scene
+from challenge_env.challenge_env.task_utils import TaskManager
 
 RESOLUTION = 480
 

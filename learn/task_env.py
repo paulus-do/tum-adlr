@@ -4,8 +4,8 @@ import numpy as np
 from typing import Any, Dict, Optional, Tuple
 from gymnasium import spaces
 
-from challenge_env.base_env import BaseEnv
-from challenge_env.ik_policy import IKPolicy
+from challenge_env.challenge_env.base_env import BaseEnv
+from challenge_env.challenge_env.ik_policy import IKPolicy
 
 
 class TaskEnv(BaseEnv):
