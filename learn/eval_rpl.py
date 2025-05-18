@@ -6,7 +6,10 @@ def evaluate(num_episodes=5, render=True):
     env = TaskEnv(render_mode="human")  # use "rgb_array" for saving frames
     wrapped_env = ResidualEnvWrapper(env)
 
-    model = TD3.load("residual_policy.zip")
+    # Load the trained model
+    policy_path = "residual_policy\TD3\TD3_rew2.80_20250518.zip"  # Adjust the path as needed
+
+    model = TD3.load(policy_path)
 
     for ep in range(num_episodes):
         obs, _ = wrapped_env.reset()

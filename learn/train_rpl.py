@@ -5,30 +5,14 @@ from datetime import datetime
 from learn.task_env import TaskEnv
 from learn.residual_env_wrapper import ResidualEnvWrapper
 from learn.residual_policy import ResidualAgent
-
 from stable_baselines3 import TD3
-from stable_baselines3.common.callbacks import BaseCallback
 
-class CustomWandbCallback(BaseCallback):
-    def __init__(self, verbose=0):
-        super().__init__(verbose)
-
-    def _on_step(self) -> bool:
-        logs = {
-            "time/total_timesteps": self.num_timesteps,
-            "time/fps": self.locals.get("fps", 0),
-            "time/total_timesteps": self.num_timesteps,
-            "train/actor_loss": self.locals.get("loss", {}).get("actor", None),
-            "train/critic_loss": self.locals.get("loss", {}).get("critic", None),
-            "train/learning_rate": self.model.lr_schedule(self.num_timesteps),
-            "train/n_updates": self.num_timesteps,
-        }
-        wandb.log({k: v for k, v in logs.items() if v is not None})
-        return True
+import os
+from learn.utils import evaluate_agent, CustomWandbCallback
 
 def main():
     # --- Hyperparameters ---
-    total_timesteps = 1_000
+    total_timesteps = 5_000
     learning_rate = 1e-3
     model_name = "TD3"
 
@@ -66,8 +50,20 @@ def main():
         callback=CustomWandbCallback()
     )
 
-    # --- Save final model manually ---
-    model.save("residual_policy.zip")
+    # === Evaluate the trained model to get mean reward ===
+    ep_rew_mean = evaluate_agent(model, wrapped_env, n_eval_episodes=5, render=False)
+
+    # === Format output path ===
+    date_str = datetime.now().strftime("%Y%m%d")
+    save_dir = f"residual_policy/{model_name}"
+    os.makedirs(save_dir, exist_ok=True)
+
+    filename = f"{model_name}_rew{ep_rew_mean:.2f}_{date_str}.zip"
+    save_path = os.path.join(save_dir, filename)
+
+    # === Save model ===
+    model.save(save_path)
+    print(f"✅ Model saved at: {save_path}")
     wandb.finish()
 
 
