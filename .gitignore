@@ -7,3 +7,5 @@ __pycache__/
 *.log
 *.csv
 *.tsv
+*.0
+*.yaml
