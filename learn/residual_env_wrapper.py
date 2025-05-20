@@ -2,7 +2,7 @@ import gymnasium as gym
 import numpy as np
 
 class ResidualEnvWrapper(gym.Env):
-    def __init__(self, base_env, ik_arm_id=0, residual_arm_id=1):
+    def __init__(self, base_env, ik_arm_id=0, residual_arm_id=0):
         super().__init__()
         self.env = base_env
         self.ik_arm_id = ik_arm_id
@@ -19,5 +19,5 @@ class ResidualEnvWrapper(gym.Env):
         final_action = np.clip(baseline_action + residual_action, -1.0, 1.0)
         return self.env.step(final_action)
 
-    def render(self, mode="human"):
-        return self.env.render(mode)
+    def render(self):
+        return self.env.render()

@@ -7,7 +7,7 @@ def evaluate(num_episodes=5, render=True):
     wrapped_env = ResidualEnvWrapper(env)
 
     # Load the trained model
-    policy_path = "residual_policy\TD3\TD3_rew2.80_20250518.zip"  # Adjust the path as needed
+    policy_path = "residual_policy/TD3/TD3_rew7.80_20250520.zip"  # Adjust the path as needed
 
     model = TD3.load(policy_path)
 

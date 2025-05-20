@@ -5,27 +5,35 @@ from datetime import datetime
 from learn.task_env import TaskEnv
 from learn.residual_env_wrapper import ResidualEnvWrapper
 from learn.residual_policy import ResidualAgent
-from stable_baselines3 import TD3
+from stable_baselines3 import TD3, SAC, DDPG
 
 import os
 from learn.utils import evaluate_agent, CustomWandbCallback
 
 def main():
     # --- Hyperparameters ---
-    total_timesteps = 5_000
-    learning_rate = 1e-3
-    model_name = "TD3"
+    TOTAL_TIMESTEPS = 1_000
+    LEARNING_RATE = 1e-3
+    MODEL_NAME = "TD3"
+    BUFFER_SIZE = 1_000_000
+    BATCH_SIZE = 256
+    TAU = 0.005
+    GAMMA = 0.99
 
     # --- WandB setup ---
-    run_name = f"{model_name}_lr{learning_rate}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    run_name = f"{MODEL_NAME}_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     wandb.init(
         project="Residual_Policy_Learning",
         entity="danivg",
         name=run_name,
         config={
-            "total_timesteps": total_timesteps,
-            "learning_rate": learning_rate,
-            "model": model_name,
+            "total_timesteps": TOTAL_TIMESTEPS,
+            "learning_rate": LEARNING_RATE,
+            "model": MODEL_NAME,
+            "buffer_size": BUFFER_SIZE,
+            "batch_size": BATCH_SIZE,
+            "tau": TAU,
+            "gamma": GAMMA,
         },
         sync_tensorboard=True,
         monitor_gym=True,
@@ -40,13 +48,18 @@ def main():
         "MlpPolicy",
         wrapped_env,
         verbose=1,
-        learning_rate=learning_rate,
+        learning_rate=LEARNING_RATE,
+        tau=TAU,
+        gamma=GAMMA,
+        buffer_size=BUFFER_SIZE,
+        batch_size=BATCH_SIZE,
+        action_noise=None,  # Add action noise if needed
         tensorboard_log="./logs",  # synced automatically
     )
 
     # --- Train with WandB callback ---
     model.learn(
-        total_timesteps=total_timesteps,
+        total_timesteps=TOTAL_TIMESTEPS,
         callback=CustomWandbCallback()
     )
 
@@ -55,10 +68,10 @@ def main():
 
     # === Format output path ===
     date_str = datetime.now().strftime("%Y%m%d")
-    save_dir = f"residual_policy/{model_name}"
+    save_dir = f"residual_policy/{MODEL_NAME}"
     os.makedirs(save_dir, exist_ok=True)
 
-    filename = f"{model_name}_rew{ep_rew_mean:.2f}_{date_str}.zip"
+    filename = f"{MODEL_NAME}_rew{ep_rew_mean:.2f}_{date_str}.zip"
     save_path = os.path.join(save_dir, filename)
 
     # === Save model ===
