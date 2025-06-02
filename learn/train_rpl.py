@@ -6,22 +6,23 @@ from learn.task_env import TaskEnv
 from learn.residual_env_wrapper import ResidualEnvWrapper
 from learn.residual_policy import ResidualAgent
 from stable_baselines3 import TD3, SAC, DDPG
+from learn.TD3_agent import TD3Agent  # Custom TD3 agent implementation
 
 import os
 from learn.utils import evaluate_agent, CustomWandbCallback
 
 def main():
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 20_000
+    TOTAL_TIMESTEPS = 10 #1000
     LEARNING_RATE = 1e-3
     MODEL_NAME = "TD3" # or "SAC" or "DDPG"
-    BUFFER_SIZE = 1_000_000
+    BUFFER_SIZE = 1_000
     BATCH_SIZE = 256
     TAU = 0.005
     GAMMA = 0.99
 
     # --- WandB setup ---
-    wandb_on = False
+    wandb_on = True
     if wandb_on:
         run_name = f"{MODEL_NAME}_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         wandb.init(
@@ -43,8 +44,7 @@ def main():
         )
 
     # --- Environment and model ---
-    render_mode = None  # 'human' for human rendering or 'rgb_array' for video recording or 'none' for no rendering
-    env = TaskEnv(render_mode=render_mode)
+    env = TaskEnv()
     wrapped_env = ResidualEnvWrapper(env)
 
     # --- Initialize the agent ---
@@ -94,7 +94,10 @@ def main():
     )
 
     # === Evaluate the trained model to get mean reward ===
-    ep_rew_mean = evaluate_agent(model, wrapped_env, n_eval_episodes=5, render=True)
+    render_mode = "human"  # Set render mode for evaluation
+    env = TaskEnv(render_mode=render_mode)
+    wrapped_env = ResidualEnvWrapper(env)
+    ep_rew_mean = evaluate_agent(model, wrapped_env, n_eval_episodes=1, render=False, wandb_on=wandb_on)
 
     # === Format output path ===
     date_str = datetime.now().strftime("%Y%m%d")
@@ -112,3 +115,24 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    '''
+    What learn() does in SB3
+    learn() is the main training loop method of SB3 agents. When you call it, it:
+
+    Starts or resumes training for a given number of timesteps (total_timesteps).
+
+    Interacts with the environment by selecting actions, stepping the environment, collecting data (observations, rewards, done flags).
+
+    Stores experience in a replay buffer.
+
+    Samples batches from the replay buffer to update the model's policy and value networks.
+
+    Logs training info (losses, rewards, etc.) to TensorBoard or callbacks like WandB.
+
+    Handles episode resets automatically.
+
+    Supports callbacks for custom logic during training (e.g., saving models, early stopping).
+
+    Optionally does evaluation or monitoring if set.
+    '''

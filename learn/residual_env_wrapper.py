@@ -10,6 +10,9 @@ class ResidualEnvWrapper(gym.Env):
         self.residual_arm_id = residual_arm_id
 
         self.observation_space = self.env.observation_space
+        low = -1*np.ones(self.env.action_space.shape, dtype=np.float32)
+        high =  np.ones(self.env.action_space.shape, dtype=np.float32)
+        self.action_space = gym.spaces.Box(low=low, high=high, dtype=np.float32)
         self.action_space = self.env.action_space  # residual has same shape
 
     def reset(self, **kwargs):
@@ -22,6 +25,8 @@ class ResidualEnvWrapper(gym.Env):
             The initial observation of the environment. Returned value is a tuple (<numpy_array>, <info_dict>).
         '''
         first_obs, info = self.env.reset(**kwargs)
+        # self.current_obs_stack = np.tile(first_obs[:, np.newaxis], (1, 4))  # (146, 4)
+        # flattened_obs = self.current_obs_stack.flatten()  # shape (584,)
         return first_obs, info
 
     def step(self, residual_action):
@@ -37,10 +42,12 @@ class ResidualEnvWrapper(gym.Env):
                 - truncated: A boolean indicating if the episode was truncated.
                 - info: Additional information from the environment.
         '''
-        baseline_action = self.env.ik_policy.act()  # or env.ik_policies[...].act()
-        final_action = np.clip(baseline_action + residual_action, -1.0, 1.0)
-        next_observation, reward, terminated, truncated, info = self.env.step(final_action) # returns next_observation, reward, done, info
-        return next_observation, reward, terminated, truncated, info
+        residual_action=self.env._process_action(residual_action)# Transfer from [-1,1] -> +/- 2.5% joint limits
+        baseline_action = self.env.ik_policy.act()  # gets Inverse kinematics policy
+        bounds = self.env.joint_limits.copy()  # gets joint limits for robots
+        low, high = bounds.T
+        final_action = np.clip(baseline_action+residual_action,low,high) #ensures that the sum is still in limits
+        return self.env.step(final_action)
 
     def stack_observations(self, new_observation):
         '''
@@ -50,7 +57,6 @@ class ResidualEnvWrapper(gym.Env):
         Returns:
             The updated stacked observations.
         '''
-        print("Stacking observations")
         prev_stack = self.current_obs_stack
         # Remove the first (oldest) observation and append the new one at the end
         updated_stack = np.roll(prev_stack, shift=-1, axis=1)  # Shift the stack left by one position
