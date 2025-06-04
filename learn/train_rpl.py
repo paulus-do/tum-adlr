@@ -7,13 +7,14 @@ from learn.residual_env_wrapper import ResidualEnvWrapper
 from learn.residual_policy import ResidualAgent
 from stable_baselines3 import TD3, SAC, DDPG
 from learn.TD3_agent import TD3Agent  # Custom TD3 agent implementation
+import glfw
 
 import os
 from learn.utils import evaluate_agent, CustomWandbCallback
 
 def main():
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 10 #1000
+    TOTAL_TIMESTEPS = 100000
     LEARNING_RATE = 1e-3
     MODEL_NAME = "TD3" # or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000
@@ -95,9 +96,10 @@ def main():
 
     # === Evaluate the trained model to get mean reward ===
     render_mode = "human"  # Set render mode for evaluation
+    render = True  # Set to True if you want to visualize the evaluation
     env = TaskEnv(render_mode=render_mode)
     wrapped_env = ResidualEnvWrapper(env)
-    ep_rew_mean = evaluate_agent(model, wrapped_env, n_eval_episodes=1, render=False, wandb_on=wandb_on)
+    ep_rew_mean = evaluate_agent(model, wrapped_env, n_eval_episodes=1, render=render, wandb_on=wandb_on)
 
     # === Format output path ===
     date_str = datetime.now().strftime("%Y%m%d")
@@ -110,6 +112,10 @@ def main():
     # === Save model ===
     model.save(save_path)
     print(f"✅ Model saved at: {save_path}")
+    if render:
+        env.close()
+    if glfw.get_current_context():
+        glfw.terminate()
     wandb.finish()
 
 
