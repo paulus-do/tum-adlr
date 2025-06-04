@@ -1,7 +1,6 @@
 from typing import Any, Dict, Optional, Tuple, Union
 import numpy as np
 import gymnasium as gym
-from dm_control import mjcf
 import time
 
 from challenge_env.challenge_env.rendering import MujocoRenderer
