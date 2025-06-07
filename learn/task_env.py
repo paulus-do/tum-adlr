@@ -83,12 +83,12 @@ class TaskEnv(BaseEnv):
         ctrl = low + (action + 1.0) * 0.5 * (high - low)
         return ctrl
 
-    def _get_reward_2(self, state, info) -> float:
+    def _get_reward(self, state, info) -> float:
         # Your custom reward function goes here
         reward = sum(info["scores"]) - sum(self.last_score)
         return reward
     
-    def _get_reward(self, state, info) -> float:
+    def _get_reward_2(self, state, info) -> float:
         reward = (sum(info["scores"]) - sum(self.last_score)) * 0.5
 
         # Time penalty
@@ -111,7 +111,7 @@ class TaskEnv(BaseEnv):
         action_arm0 = action #self._process_action(action)
 
         # call the IK policy to control arm 0
-        action_arm1 = self.ik_policy.act()*0
+        action_arm1 = self.ik_policy.act()
 
         state, terminate, info = self.step_sim(
             action_arm0=action, action_arm1=action_arm1
@@ -142,7 +142,7 @@ if __name__ == "__main__":
     render_mode = "human"  # "human" or "rgb_array"
 
     env = TaskEnv(render_mode=render_mode)
-    env.reset()
+    state, info = env.reset()
     num_episodes = 5
 
     frames = []
@@ -151,7 +151,7 @@ if __name__ == "__main__":
         t = 0
         while True:
             t += 1
-            action = env.action_space.sample()*0 
+            action = env.ik_policy.act()
             observation, reward, terminate, truncate, info = env.step(action)
             if terminate:
                 print(

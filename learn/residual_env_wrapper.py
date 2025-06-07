@@ -8,7 +8,7 @@ class ResidualEnvWrapper(gym.Env):
         self.env = base_env
         self.ik_arm_id = ik_arm_id
         self.residual_arm_id = residual_arm_id
-
+        self.render_mode = base_env.render_mode  # Keep the render mode from the base environment
         self.observation_space = self.env.observation_space
         low = -1*np.ones(self.env.action_space.shape, dtype=np.float32)
         high =  np.ones(self.env.action_space.shape, dtype=np.float32)

@@ -24,5 +24,24 @@ def evaluate(num_episodes=5, render=True):
 
     wrapped_env.close()
 
+def evaluate_ik_agent(num_episodes=5, render=True):
+    env = TaskEnv(render_mode="human")  # use "rgb_array" for saving frames
+    wrapped_env = ResidualEnvWrapper(env)
+
+    # Load the trained model
+    for ep in range(num_episodes):
+        obs, _ = wrapped_env.reset()
+        total_reward = 0
+        done = False
+        while not done:
+            action, _ = model.predict(obs, deterministic=True)
+            obs, reward, done, _, _ = wrapped_env.step(action)
+            total_reward += reward
+
+        print(f"Episode {ep + 1} | Total Reward: {total_reward:.2f}")
+
+    wrapped_env.close()
+
+
 if __name__ == "__main__":
     evaluate()

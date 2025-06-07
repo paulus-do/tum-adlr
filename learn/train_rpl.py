@@ -4,20 +4,19 @@ from datetime import datetime
 
 from learn.task_env import TaskEnv
 from learn.residual_env_wrapper import ResidualEnvWrapper
-from learn.residual_policy import ResidualAgent
 from stable_baselines3 import TD3, SAC, DDPG
 from learn.TD3_agent import TD3Agent  # Custom TD3 agent implementation
 import glfw
 
 import os
-from learn.utils import evaluate_agent, CustomWandbCallback
+from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback
 
 def main():
     # --- Hyperparameters ---
     TOTAL_TIMESTEPS = 100000
     LEARNING_RATE = 1e-3
-    MODEL_NAME = "TD3" # or "SAC" or "DDPG"
-    BUFFER_SIZE = 1_000
+    MODEL_NAME = "SAC" # 'TD3' or "SAC" or "DDPG"
+    BUFFER_SIZE = 10_000
     BATCH_SIZE = 256
     TAU = 0.005
     GAMMA = 0.99
@@ -40,7 +39,7 @@ def main():
                 "gamma": GAMMA,
             },
             sync_tensorboard=True,
-            monitor_gym=True,
+            monitor_gym=False,
             save_code=True,
         )
 
@@ -88,11 +87,24 @@ def main():
             tensorboard_log="./logs",  # synced automatically
         )
 
-    # --- Train with WandB callback ---
-    model.learn(
-        total_timesteps=TOTAL_TIMESTEPS,
-        callback=CustomWandbCallback() if wandb_on else None,
+    # make a second env for evaluation, rgb_array mode for off-screen capture
+    eval_env = ResidualEnvWrapper(TaskEnv(render_mode="rgb_array"))
+
+    video_cb = WandbVideoCallback(
+        eval_env=eval_env,
+        eval_freq=5_000,        # record every eval_freq steps
+        video_length=2000,      # frames kept per clip
+        wandb_on=wandb_on,
+        video_folder=f"wandb_eval_videos/{MODEL_NAME}",
+        n_eval_episodes=1,      # number of episodes to record
     )
+
+    # if you also keep the metric callback:
+    callbacks = [CustomWandbCallback(), video_cb] if wandb_on else []
+    
+     # --- Train with WandB callback ---
+    model.learn(total_timesteps=TOTAL_TIMESTEPS, callback=callbacks)
+    print("✅ Training completed.")
 
     # === Evaluate the trained model to get mean reward ===
     render_mode = "human"  # Set render mode for evaluation
