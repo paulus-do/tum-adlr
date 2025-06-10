@@ -111,7 +111,7 @@ class TaskEnv(BaseEnv):
         action_arm0 = action #self._process_action(action)
 
         # call the IK policy to control arm 0
-        action_arm1 = self.ik_policy.act()
+        action_arm1 = self.ik_policy.act() * 0
 
         state, terminate, info = self.step_sim(
             action_arm0=action, action_arm1=action_arm1
@@ -138,8 +138,9 @@ class TaskEnv(BaseEnv):
 
 if __name__ == "__main__":
     import time
+    import imageio
 
-    render_mode = "human"  # "human" or "rgb_array"
+    render_mode = "rgb_array"  # "human" or "rgb_array"
 
     env = TaskEnv(render_mode=render_mode)
     state, info = env.reset()
@@ -153,11 +154,20 @@ if __name__ == "__main__":
             t += 1
             action = env.ik_policy.act()
             observation, reward, terminate, truncate, info = env.step(action)
+            if render_mode == "rgb_array":
+                frame = env.render()
+                if frame is not None:
+                    frames.append(frame)
             if terminate:
                 print(
                     f"Episode {e}, Score: {info['scores']}, FPS: {t / (time.time() - tick):.2f}"
                 )
                 env.reset()
                 break
+
+    if render_mode == "rgb_array" and frames:
+        video_path = "simulation_video.mp4"
+        imageio.mimsave(video_path, frames, fps=30)
+        print(f"Video saved to {video_path}")
 
     env.close()

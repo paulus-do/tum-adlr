@@ -5,7 +5,8 @@ from datetime import datetime
 from learn.task_env import TaskEnv
 from learn.residual_env_wrapper import ResidualEnvWrapper
 from stable_baselines3 import TD3, SAC, DDPG
-from learn.TD3_agent import TD3Agent  # Custom TD3 agent implementation
+import numpy as np
+from stable_baselines3.common.noise import NormalActionNoise
 import glfw
 
 import os
@@ -14,9 +15,9 @@ from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback
 def main():
     # --- Hyperparameters ---
     TOTAL_TIMESTEPS = 100000
-    LEARNING_RATE = 1e-3
-    MODEL_NAME = "SAC" # 'TD3' or "SAC" or "DDPG"
-    BUFFER_SIZE = 10_000
+    LEARNING_RATE = 3e-4
+    MODEL_NAME = "DDPG" # 'TD3' or "SAC" or "DDPG"
+    BUFFER_SIZE = 1_000_000
     BATCH_SIZE = 256
     TAU = 0.005
     GAMMA = 0.99
@@ -45,6 +46,7 @@ def main():
 
     # --- Environment and model ---
     env = TaskEnv()
+    n_actions = env.action_space.shape[0]
     wrapped_env = ResidualEnvWrapper(env)
 
     # --- Initialize the agent ---
@@ -52,12 +54,16 @@ def main():
         model = SAC(
             "MlpPolicy",
             wrapped_env,
+            ent_coef="auto",  # Automatically adjust entropy coefficient
             verbose=1,
             learning_rate=LEARNING_RATE,
             buffer_size=BUFFER_SIZE,
             batch_size=BATCH_SIZE,
             tau=TAU,
             gamma=GAMMA,
+            policy_kwargs=dict(net_arch=[256, 256]),
+            actor_lr=3e-4,
+            critic_lr=3e-4 * 0.1,
             tensorboard_log="./logs",  # synced automatically
         )
     elif MODEL_NAME == "DDPG":
@@ -65,11 +71,14 @@ def main():
             "MlpPolicy",
             wrapped_env,
             verbose=1,
-            learning_rate=LEARNING_RATE,
+            learning_rate=1e-3, #LEARNING_RATE, # DDPG has a different learning rate
+            action_noise=NormalActionNoise(mean=np.zeros(n_actions),
+                                 sigma=0.1 * np.ones(n_actions)), # Add action noise for exploration
             buffer_size=BUFFER_SIZE,
             batch_size=BATCH_SIZE,
             tau=TAU,
             gamma=GAMMA,
+            policy_kwargs=dict(net_arch=[400, 300]),
             tensorboard_log="./logs",  # synced automatically
         )
     else:
@@ -77,23 +86,29 @@ def main():
         model = TD3(
             "MlpPolicy",
             wrapped_env,
+            policy_delay=2,  # TD3 specific parameter
             verbose=1,
             learning_rate=LEARNING_RATE,
             tau=TAU,
             gamma=GAMMA,
             buffer_size=BUFFER_SIZE,
             batch_size=BATCH_SIZE,
-            action_noise=None,  # Add action noise if needed
+            target_policy_noise=0.2,
+            target_noise_clip=0.5,
+            policy_kwargs=dict(net_arch=[400, 300]),
+            actor_lr=3e-4,
+            critic_lr=3e-4 * 0.1,
             tensorboard_log="./logs",  # synced automatically
         )
 
     # make a second env for evaluation, rgb_array mode for off-screen capture
     eval_env = ResidualEnvWrapper(TaskEnv(render_mode="rgb_array"))
+    eval_env.render_mode = "rgb_array"  # Ensure render mode is set for video capture
 
     video_cb = WandbVideoCallback(
         eval_env=eval_env,
-        eval_freq=5_000,        # record every eval_freq steps
-        video_length=2000,      # frames kept per clip
+        eval_freq=10_000,        # record every eval_freq steps
+        video_length=5_000,      # frames kept per clip
         wandb_on=wandb_on,
         video_folder=f"wandb_eval_videos/{MODEL_NAME}",
         n_eval_episodes=1,      # number of episodes to record

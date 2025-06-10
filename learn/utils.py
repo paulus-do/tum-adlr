@@ -7,6 +7,35 @@ import numpy as np
 import matplotlib.pyplot as plt
 import os, glob, wandb  # For Logging
 
+'''class CameraWrapper(gym.Wrapper):
+    """
+    Replaces env.render('rgb_array') by an off-screen render from a nicer camera.
+    Works with MuJoCo v2+ (camera_name *or* camera_id).
+    """
+    def __init__(
+        self,
+        env: gym.Env,
+        camera_name: str = "side",   # <-- pick the best-looking camera here
+        width: int = 640,
+        height: int = 480,
+    ):
+        super().__init__(env)
+        self.camera_name = camera_name
+        self.width = width
+        self.height = height
+
+    # ---------- the only method we override ----------
+    def render(self, mode="rgb_array", **kwargs):
+        if mode != "rgb_array":
+            # fallback to the original render for 'human' etc.
+            return self.env.render(mode=mode, **kwargs)
+
+        return self.env.sim.renderer.render_offscreen(
+            width=self.width,
+            height=self.height,
+            camera_name=self.camera_name,
+        ).copy()  # MuJoCo returns a reference; copy -> np.ndarray'''
+
 # Function to create a custom WandB callback for logging
 class CustomWandbCallback(BaseCallback):
     def __init__(self, verbose=0):
