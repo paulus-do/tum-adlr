@@ -8,3 +8,6 @@ opencv-python
 dm_control
 scipy
 stable-baselines3[extra]
+wandb
+stable_baselines3
+tensorboard
