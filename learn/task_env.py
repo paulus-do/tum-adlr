@@ -14,6 +14,7 @@ class TaskEnv(BaseEnv):
         self,
         render_mode: Optional[str] = None,
         seed: Optional[int] = None,
+        range_scale: float = 0.05
     ):
         """
         This class defines a custom task environment, including custom observation and action spaces,
@@ -35,6 +36,8 @@ class TaskEnv(BaseEnv):
             high=np.inf * np.ones(obs_dims),
             dtype=np.float32,
         )
+        # 
+        self.range_scale = range_scale 
 
         self.action_space = spaces.Box(
             low=-np.ones(self.dof), high=np.ones(self.dof), dtype=np.float32
@@ -65,20 +68,20 @@ class TaskEnv(BaseEnv):
 
     def _process_action(self, action: np.ndarray) -> np.ndarray:
         """
-        This function takes the output of the Agent and maps its output to +- 1% of the joint limits
+        This function takes the output of the Agent and maps its output to +- 5% of the joint limits
         Input:
             action: np.ndarray as output by your agent
         Output:
             ctrl: Scaled and clipped control signal as expected by the environment
         """
         action = np.clip(action, -1.0, 1.0)
-        bounds = 0.01*self.joint_limits.copy()  # joint_limits is a property of BaseEnv
+        bounds = self.range_scale * self.joint_limits.copy()  # joint_limits is a property of BaseEnv
         low, high = bounds.T
         ###Center the last output around 0
     
 
-        low[-1]-=high[-1]/2
-        high[-1]-=high[-1]/2
+        low[-1] -= high[-1] / 2
+        high[-1] -= high[-1] / 2
 
         ctrl = low + (action + 1.0) * 0.5 * (high - low)
         return ctrl

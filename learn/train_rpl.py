@@ -2,28 +2,36 @@
 import wandb # For Logging 
 from datetime import datetime
 
+import torch
 from learn.task_env import TaskEnv
 from learn.residual_env_wrapper import ResidualEnvWrapper
 from stable_baselines3 import TD3, SAC, DDPG
+
 import numpy as np
 from stable_baselines3.common.noise import NormalActionNoise
 import glfw
 
 import os
 from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback
+import argparse
 
 def main():
+    # Parsing the model name from command line arguments
+    parser = argparse.ArgumentParser(description="Train a Residual Policy Learning model.")
+    parser.add_argument("model_name", type=str, choices=["TD3", "SAC", "DDPG"], help="Model to train: TD3, SAC, or DDPG")
+    args = parser.parse_args()
+
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 100000
+    TOTAL_TIMESTEPS = 10000000
     LEARNING_RATE = 3e-4
-    MODEL_NAME = "DDPG" # 'TD3' or "SAC" or "DDPG"
+    MODEL_NAME = args.model_name  # 'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
     BATCH_SIZE = 256
     TAU = 0.005
     GAMMA = 0.99
 
     # --- WandB setup ---
-    wandb_on = True
+    wandb_on = False
     if wandb_on:
         run_name = f"{MODEL_NAME}_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         wandb.init(
@@ -45,15 +53,19 @@ def main():
         )
 
     # --- Environment and model ---
-    env = TaskEnv()
+    env = TaskEnv(range_scale=0.05)
     n_actions = env.action_space.shape[0]
     wrapped_env = ResidualEnvWrapper(env)
 
     # --- Initialize the agent ---
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Using device: {device}")
+
     if MODEL_NAME == "SAC":
         model = SAC(
             "MlpPolicy",
             wrapped_env,
+            device=device,
             ent_coef="auto",  # Automatically adjust entropy coefficient
             verbose=1,
             learning_rate=LEARNING_RATE,
@@ -62,14 +74,13 @@ def main():
             tau=TAU,
             gamma=GAMMA,
             policy_kwargs=dict(net_arch=[256, 256]),
-            actor_lr=3e-4,
-            critic_lr=3e-4 * 0.1,
             tensorboard_log="./logs",  # synced automatically
         )
     elif MODEL_NAME == "DDPG":
         model = DDPG(
             "MlpPolicy",
             wrapped_env,
+            device=device,
             verbose=1,
             learning_rate=1e-3, #LEARNING_RATE, # DDPG has a different learning rate
             action_noise=NormalActionNoise(mean=np.zeros(n_actions),
@@ -86,6 +97,7 @@ def main():
         model = TD3(
             "MlpPolicy",
             wrapped_env,
+            device=device,
             policy_delay=2,  # TD3 specific parameter
             verbose=1,
             learning_rate=LEARNING_RATE,
@@ -96,8 +108,6 @@ def main():
             target_policy_noise=0.2,
             target_noise_clip=0.5,
             policy_kwargs=dict(net_arch=[400, 300]),
-            actor_lr=3e-4,
-            critic_lr=3e-4 * 0.1,
             tensorboard_log="./logs",  # synced automatically
         )
 
@@ -168,4 +178,14 @@ if __name__ == "__main__":
     Supports callbacks for custom logic during training (e.g., saving models, early stopping).
 
     Optionally does evaluation or monitoring if set.
+
+
+    We agreed that the next step should be to try to improve our agent in the classical setting. 
+    First things that we should test are:
+    -including baseline action in state space of agent
+    -stacking two state spaces of agent to get notion of movement/ situation 
+    -increasing the range to +/- 5-10 %
+
+    After we have found the “best” set up, we can then start changing the environment and see how our set up performs (I.e changing friction, cube size etc)
+
     '''
