@@ -36,7 +36,8 @@ class TaskEnv(BaseEnv):
             high=np.inf * np.ones(obs_dims),
             dtype=np.float32,
         )
-        # 
+
+        # Define the joint limits for the robot arms
         self.range_scale = range_scale 
 
         self.action_space = spaces.Box(
