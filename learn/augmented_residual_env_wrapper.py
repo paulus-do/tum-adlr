@@ -2,11 +2,12 @@ import gymnasium as gym
 import numpy as np
 import pdb  # For debugging purposes, can be removed in production code
 
-class ResidualEnvWrapper(gym.Wrapper):              # ← inherit Wrapper
+class ResidualEnvWrapper(gym.Env):              # ← inherit Wrapper
     def __init__(self, base_env, stack_len: int = 2):
-        super().__init__(base_env)
+        super().__init__()
         self.stack_len = stack_len
-        self.render_mode = base_env.render_mode
+        self.env = base_env
+        self.render_mode = base_env.render_mode 
         # ----- build new observation space:  [stack_len * obs  +  baseline action]
         o_low, o_hi  = base_env.observation_space.low, base_env.observation_space.high
         a_low, a_hi  = base_env.action_space.low,      base_env.action_space.high
@@ -21,11 +22,11 @@ class ResidualEnvWrapper(gym.Wrapper):              # ← inherit Wrapper
     # helper -----------------------------------------------------------
     def _augment(self, obs):
         if self.obs_stack is None:                         # first call
-            self.obs_stack = np.tile(obs, (self.stack_len, 1))
+            self.obs_stack = np.tile(obs, (self.stack_len, 1)) # tile function creates a stack of shape (stack_len, obs_dim)
         else:
-            self.obs_stack = np.roll(self.obs_stack, -1, axis=0)
-            self.obs_stack[-1] = obs
-        return np.concatenate([self.obs_stack.flatten(), self.last_baseline])
+            self.obs_stack = np.roll(self.obs_stack, -1, axis=0) # shift the stack left by one position
+            self.obs_stack[-1] = obs # update the last observation in the stack
+        return np.concatenate([self.obs_stack.flatten(), self.last_baseline]) # concatenate the stacked observations with the last baseline action
 
     # gym API ----------------------------------------------------------
     def reset(self, **kw):

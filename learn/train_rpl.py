@@ -4,6 +4,7 @@ from datetime import datetime
 
 import torch
 from learn.task_env import TaskEnv
+from learn.augmented_residual_env_wrapper import ResidualEnvWrapper as Aug_ResidualEnvWrapper
 from learn.residual_env_wrapper import ResidualEnvWrapper
 from stable_baselines3 import TD3, SAC, DDPG
 
@@ -29,9 +30,14 @@ def main():
     BATCH_SIZE = 256
     TAU = 0.005
     GAMMA = 0.99
+    AUGMENTED_ENV = True  # Set to True if using the augmented residual wrapper
+
+    # --- Device setup ---
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Using device: {device}")
 
     # --- WandB setup ---
-    wandb_on = False
+    wandb_on = True
     if wandb_on:
         run_name = f"{MODEL_NAME}_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         wandb.init(
@@ -46,6 +52,8 @@ def main():
                 "batch_size": BATCH_SIZE,
                 "tau": TAU,
                 "gamma": GAMMA,
+                "augmented_env": AUGMENTED_ENV,
+                "device": device,
             },
             sync_tensorboard=True,
             monitor_gym=False,
@@ -55,12 +63,14 @@ def main():
     # --- Environment and model ---
     env = TaskEnv(range_scale=0.05)
     n_actions = env.action_space.shape[0]
-    wrapped_env = ResidualEnvWrapper(env)
+    
+    if AUGMENTED_ENV:
+        # Use the augmented residual environment wrapper
+        wrapped_env = Aug_ResidualEnvWrapper(env, stack_len=2)
+    else:
+        wrapped_env = ResidualEnvWrapper(env)
 
     # --- Initialize the agent ---
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"Using device: {device}")
-
     if MODEL_NAME == "SAC":
         model = SAC(
             "MlpPolicy",

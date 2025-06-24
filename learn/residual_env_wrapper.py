@@ -3,11 +3,9 @@ import numpy as np
 import pdb  # For debugging purposes, can be removed in production code
 
 class ResidualEnvWrapper(gym.Env):
-    def __init__(self, base_env, ik_arm_id=0, residual_arm_id=0):
+    def __init__(self, base_env):
         super().__init__()
         self.env = base_env
-        self.ik_arm_id = ik_arm_id
-        self.residual_arm_id = residual_arm_id
         self.render_mode = base_env.render_mode  # Keep the render mode from the base environment
         self.observation_space = self.env.observation_space
         low = -1*np.ones(self.env.action_space.shape, dtype=np.float32)
