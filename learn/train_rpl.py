@@ -23,7 +23,7 @@ def main():
     args = parser.parse_args()
 
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 10000000
+    TOTAL_TIMESTEPS = 1000000
     LEARNING_RATE = 3e-4
     MODEL_NAME = args.model_name  # 'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
@@ -31,13 +31,14 @@ def main():
     TAU = 0.005
     GAMMA = 0.99
     AUGMENTED_ENV = True  # Set to True if using the augmented residual wrapper
+    STACK_LEN = 2  # Number of frames to stack for the augmented environment
 
     # --- Device setup ---
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Using device: {device}")
 
     # --- WandB setup ---
-    wandb_on = True
+    wandb_on = False
     if wandb_on:
         run_name = f"{MODEL_NAME}_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         wandb.init(
@@ -63,10 +64,10 @@ def main():
     # --- Environment and model ---
     env = TaskEnv(range_scale=0.05)
     n_actions = env.action_space.shape[0]
-    
+
     if AUGMENTED_ENV:
         # Use the augmented residual environment wrapper
-        wrapped_env = Aug_ResidualEnvWrapper(env, stack_len=2)
+        wrapped_env = Aug_ResidualEnvWrapper(env, stack_len=STACK_LEN)
     else:
         wrapped_env = ResidualEnvWrapper(env)
 
@@ -122,7 +123,11 @@ def main():
         )
 
     # make a second env for evaluation, rgb_array mode for off-screen capture
-    eval_env = ResidualEnvWrapper(TaskEnv(render_mode="rgb_array"))
+    if AUGMENTED_ENV:
+        eval_env = Aug_ResidualEnvWrapper(TaskEnv(render_mode="rgb_array"),
+                                        stack_len=STACK_LEN)
+    else:
+        eval_env = ResidualEnvWrapper(TaskEnv(render_mode="rgb_array"))
     eval_env.render_mode = "rgb_array"  # Ensure render mode is set for video capture
 
     video_cb = WandbVideoCallback(
