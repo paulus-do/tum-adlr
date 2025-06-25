@@ -50,7 +50,7 @@ class ResidualEnvWrapper(gym.Env):
         final_action = np.clip( self.baseline_action + residual_action,low,high) #ensures that the sum is still in limits
         [obs, reward, terminate, status, info] = self.env.step(final_action)
         self.baseline_action = self.env.ik_policy.act()
-        obs_mod=np.hstack((obs,self.baseline_action))
+        obs_mod=np.hstack((obs, self.baseline_action))
         return obs_mod, reward, terminate, status, info
 
     def stack_observations(self, new_observation):

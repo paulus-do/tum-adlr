@@ -30,7 +30,7 @@ class TaskEnv(BaseEnv):
             self.ik_policy = IKPolicy(self, arm_id=self.ik_policy_id)
 
         # Example custom observation and action spaces:
-        obs_dims = 2 * self.dof + 13 * self.max_num_objects
+        obs_dims = 2 * self.dof + 13 * self.max_num_objects + 8
         self.observation_space = spaces.Box(
             low=-np.inf * np.ones(obs_dims),
             high=np.inf * np.ones(obs_dims),
@@ -115,7 +115,7 @@ class TaskEnv(BaseEnv):
         action_arm0 = action #self._process_action(action)
 
         # call the IK policy to control arm 0
-        action_arm1 = self.ik_policy.act() * 0
+        action_arm1 = np.zeros(self.dof) # self.ik_policy.act() * 0
 
         state, terminate, info = self.step_sim(
             action_arm0=action, action_arm1=action_arm1

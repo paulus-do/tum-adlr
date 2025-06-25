@@ -26,8 +26,16 @@ class ResidualEnvWrapper(gym.Env):              # ← inherit Wrapper
         else:
             self.obs_stack = np.roll(self.obs_stack, -1, axis=0) # shift the stack left by one position
             self.obs_stack[-1] = obs # update the last observation in the stack
-        return np.concatenate([self.obs_stack.flatten(), self.last_baseline]) # concatenate the stacked observations with the last baseline action
-
+        augmented_obs = np.concatenate([self.obs_stack.flatten(), self.last_baseline]) # concatenate the stacked observations with the last baseline action
+        
+        print(f"Observation before augmentation: {obs}")  # Debugging line, can be removed later
+        print(f"Observation stack shape: {self.obs_stack.shape}")  # Debugging line
+        print(f"Augmented observation shape: {augmented_obs.shape}")  # Debugging line, can be removed later
+        print(f"Augmented observation: {augmented_obs}")  # Debugging line, can be removed later
+        print(f"Last baseline action: {self.last_baseline}")  # Debugging line, can be removed later
+        pdb.set_trace()
+        # exit()
+        return augmented_obs
     # gym API ----------------------------------------------------------
     def reset(self, **kw):
         obs, info = self.env.reset(**kw)

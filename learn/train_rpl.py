@@ -23,14 +23,14 @@ def main():
     args = parser.parse_args()
 
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 1000000
+    TOTAL_TIMESTEPS = 1_000_000
     LEARNING_RATE = 3e-4
     MODEL_NAME = args.model_name  # 'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
     BATCH_SIZE = 256
     TAU = 0.005
     GAMMA = 0.99
-    AUGMENTED_ENV = True  # Set to True if using the augmented residual wrapper
+    AUGMENTED_ENV = False  # Set to True if using the augmented residual wrapper
     STACK_LEN = 2  # Number of frames to stack for the augmented environment
 
     # --- Device setup ---
@@ -38,7 +38,7 @@ def main():
     print(f"Using device: {device}")
 
     # --- WandB setup ---
-    wandb_on = False
+    wandb_on = True
     if wandb_on:
         run_name = f"{MODEL_NAME}_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         wandb.init(
@@ -62,7 +62,7 @@ def main():
         )
 
     # --- Environment and model ---
-    env = TaskEnv(range_scale=0.05)
+    env = TaskEnv(range_scale=0.01)
     n_actions = env.action_space.shape[0]
 
     if AUGMENTED_ENV:
