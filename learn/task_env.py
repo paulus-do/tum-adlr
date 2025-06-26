@@ -1,6 +1,9 @@
 # Example for a custom task definition
 
 import numpy as np
+import os
+os.environ["MUJOCO_GL"] = os.getenv("MUJOCO_GL", "osmesa")
+os.environ["PYOPENGL_PLATFORM"] = os.getenv("PYOPENGL_PLATFORM", "osmesa")
 from typing import Any, Dict, Optional, Tuple
 from gymnasium import spaces
 

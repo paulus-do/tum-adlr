@@ -3,6 +3,9 @@ import wandb # For Logging
 from datetime import datetime
 
 import torch
+import os
+os.environ["MUJOCO_GL"] = os.getenv("MUJOCO_GL", "osmesa")
+os.environ["PYOPENGL_PLATFORM"] = os.getenv("PYOPENGL_PLATFORM", "osmesa")
 from learn.task_env import TaskEnv
 from learn.augmented_residual_env_wrapper import ResidualEnvWrapper as Aug_ResidualEnvWrapper
 from learn.residual_env_wrapper import ResidualEnvWrapper
@@ -12,7 +15,6 @@ import numpy as np
 from stable_baselines3.common.noise import NormalActionNoise
 import glfw
 
-import os
 from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback
 import argparse
 
@@ -23,7 +25,7 @@ def main():
     args = parser.parse_args()
 
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 1_000_000
+    TOTAL_TIMESTEPS = 10_000_000
     LEARNING_RATE = 3e-4
     MODEL_NAME = args.model_name  # 'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
@@ -203,4 +205,8 @@ if __name__ == "__main__":
 
     After we have found the “best” set up, we can then start changing the environment and see how our set up performs (I.e changing friction, cube size etc)
 
+
+    Necessary exports in terminal:
+    export MUJOCO_GL=egl
+    export PYOPENGL_PLATFORM=egl
     '''
