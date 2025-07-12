@@ -4,25 +4,32 @@ from datetime import datetime
 
 import torch
 import os
-os.environ["MUJOCO_GL"] = os.getenv("MUJOCO_GL", "osmesa")
-os.environ["PYOPENGL_PLATFORM"] = os.getenv("PYOPENGL_PLATFORM", "osmesa")
+os.environ["MUJOCO_GL"] = "osmesa"
+os.environ["PYOPENGL_PLATFORM"] = "osmesa"
+import gymnasium as gym
 from learn.task_env import TaskEnv
 from learn.augmented_residual_env_wrapper import ResidualEnvWrapper as Aug_ResidualEnvWrapper
 from learn.residual_env_wrapper import ResidualEnvWrapper
 from stable_baselines3 import TD3, SAC, DDPG
+from stable_baselines3.common.vec_env import SubprocVecEnv
 
 import numpy as np
 from stable_baselines3.common.noise import NormalActionNoise
 import glfw
 
-from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback
+from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback, make_env_f, ThroughputCallback
 import argparse
 
 def main():
     # Parsing the model name from command line arguments
     parser = argparse.ArgumentParser(description="Train a Residual Policy Learning model.")
     parser.add_argument("model_name", type=str, choices=["TD3", "SAC", "DDPG"], help="Model to train: TD3, SAC, or DDPG")
+    parser.add_argument("--wandb_on", action="store_true", default=False, help="Enable WandB logging")
+    parser.add_argument("--vec_env", action="store_true", default=False, help="Use vectorized environments for training")
+    parser.add_argument("--cuda", action="store_true", default=False, help="Use CUDA if available")
     args = parser.parse_args()
+
+    print(f"Training model: {args.model_name}, WandB logging: {args.wandb_on}, Vectorized env: {args.vec_env}, CUDA: {args.cuda}")
 
     # --- Hyperparameters ---
     TOTAL_TIMESTEPS = 10_000_000
@@ -32,17 +39,28 @@ def main():
     BATCH_SIZE = 256
     TAU = 0.005
     GAMMA = 0.99
+
+    # --- Environment settings ---
     AUGMENTED_ENV = False  # Set to True if using the augmented residual wrapper
     STACK_LEN = 2  # Number of frames to stack for the augmented environment
+    VECTORIZED_ENV = args.vec_env  # Use vectorized environments for parallel training
 
     # --- Device setup ---
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if args.cuda:
+        device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        if device == 'cpu':
+            print("CUDA is not available, falling back to CPU.")
+    else:
+        device = 'cpu'
     print(f"Using device: {device}")
 
     # --- WandB setup ---
-    wandb_on = True
+    wandb_on = args.wandb_on
     if wandb_on:
-        run_name = f"{MODEL_NAME}_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        run_name = f"{MODEL_NAME}"
+        if args.vec_env:
+            run_name += "_vec_env"
+        run_name += f"_lr{LEARNING_RATE}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         wandb.init(
             project="Residual_Policy_Learning",
             entity="danivg",
@@ -56,6 +74,7 @@ def main():
                 "tau": TAU,
                 "gamma": GAMMA,
                 "augmented_env": AUGMENTED_ENV,
+                "vectorized_env": VECTORIZED_ENV,
                 "device": device,
             },
             sync_tensorboard=True,
@@ -64,14 +83,20 @@ def main():
         )
 
     # --- Environment and model ---
-    env = TaskEnv(range_scale=0.01)
-    n_actions = env.action_space.shape[0]
+    if VECTORIZED_ENV:
+        print("Using vectorized environment for training.")
+        num_envs = 8
+        wrapped_env = SubprocVecEnv([make_env_f() for _ in range(num_envs)])
 
-    if AUGMENTED_ENV:
-        # Use the augmented residual environment wrapper
-        wrapped_env = Aug_ResidualEnvWrapper(env, stack_len=STACK_LEN)
     else:
-        wrapped_env = ResidualEnvWrapper(env)
+        print("Using single environment instance for training.")
+        wrapped_env = ResidualEnvWrapper(TaskEnv(range_scale=0.01))
+    
+    # if AUGMENTED_ENV:
+    #     # Use the augmented residual environment wrapper
+    #     wrapped_env = Aug_ResidualEnvWrapper(env, stack_len=STACK_LEN)
+    # else:
+    #     wrapped_env = ResidualEnvWrapper(env)
 
     # --- Initialize the agent ---
     if MODEL_NAME == "SAC":
@@ -96,8 +121,7 @@ def main():
             device=device,
             verbose=1,
             learning_rate=1e-3, #LEARNING_RATE, # DDPG has a different learning rate
-            action_noise=NormalActionNoise(mean=np.zeros(n_actions),
-                                 sigma=0.1 * np.ones(n_actions)), # Add action noise for exploration
+            action_noise=NormalActionNoise(mean=np.zeros(wrapped_env.action_space.shape[0]), sigma=0.1 * np.ones(wrapped_env.action_space.shape[0])), # Add action noise for exploration
             buffer_size=BUFFER_SIZE,
             batch_size=BATCH_SIZE,
             tau=TAU,
@@ -134,7 +158,7 @@ def main():
 
     video_cb = WandbVideoCallback(
         eval_env=eval_env,
-        eval_freq=10_000,        # record every eval_freq steps
+        eval_freq=100_000,        # record every eval_freq steps
         video_length=5_000,      # frames kept per clip
         wandb_on=wandb_on,
         video_folder=f"wandb_eval_videos/{MODEL_NAME}",
@@ -142,18 +166,18 @@ def main():
     )
 
     # if you also keep the metric callback:
-    callbacks = [CustomWandbCallback(), video_cb] if wandb_on else []
+    callbacks = [ThroughputCallback(log_interval=20_000, wandb_on=wandb_on), CustomWandbCallback(), video_cb] if wandb_on else []
     
      # --- Train with WandB callback ---
     model.learn(total_timesteps=TOTAL_TIMESTEPS, callback=callbacks)
     print("✅ Training completed.")
 
     # === Evaluate the trained model to get mean reward ===
-    render_mode = "human"  # Set render mode for evaluation
+    render_mode = "rgb_array"  # Set render mode for evaluation
     render = True  # Set to True if you want to visualize the evaluation
     env = TaskEnv(render_mode=render_mode)
     wrapped_env = ResidualEnvWrapper(env)
-    ep_rew_mean = evaluate_agent(model, wrapped_env, n_eval_episodes=1, render=render, wandb_on=wandb_on)
+    ep_rew_mean = evaluate_agent(model, wrapped_env, n_eval_episodes=5, render=render, wandb_on=wandb_on)
 
     # === Format output path ===
     date_str = datetime.now().strftime("%Y%m%d")
@@ -205,8 +229,18 @@ if __name__ == "__main__":
 
     After we have found the “best” set up, we can then start changing the environment and see how our set up performs (I.e changing friction, cube size etc)
 
+    More to do things:
+
+    Install nvidia tesla driver
+    Try using vectorized environments to speed up training.
+    Include information about the target object in the state space of the agent.
+    Add reward if the ik_policy is progressing in changing states.
 
     Necessary exports in terminal:
     export MUJOCO_GL=egl
     export PYOPENGL_PLATFORM=egl
+
+    or without GPU rendering:
+    export MUJOCO_GL=osmesa
+    export PYOPENGL_PLATFORM=osmesa
     '''
