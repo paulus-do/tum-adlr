@@ -178,7 +178,7 @@ class IKPolicy:
             idle_dist = np.linalg.norm(
                 self.physics.named.data.qpos[self._ik_joints] - self.default_pose[:-1]
             )
-            if idle_dist < 0.1:
+            if idle_dist < 0.3:
                 self.set_state(PolicyState.GO_TO_GRASP)
         elif self.state == PolicyState.GO_TO_GRASP:
             dist = np.linalg.norm(gripper_pos - pre_grasp_pos)

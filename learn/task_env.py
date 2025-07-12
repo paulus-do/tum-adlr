@@ -14,7 +14,7 @@ class TaskEnv(BaseEnv):
         self,
         render_mode: Optional[str] = None,
         seed: Optional[int] = None,
-        range_scale: float = 0.05
+        range_scale: float = 0.02
     ):
         """
         This class defines a custom task environment, including custom observation and action spaces,
@@ -30,7 +30,7 @@ class TaskEnv(BaseEnv):
             self.ik_policy = IKPolicy(self, arm_id=self.ik_policy_id)
 
         # Example custom observation and action spaces:
-        obs_dims = 2 * self.dof + 13 * self.max_num_objects + self.dof
+        obs_dims = 2 * self.dof + 13 * self.max_num_objects + self.dof + 3 # 6 is pos (1-3) and velocity of cube (4-6) 
         self.observation_space = spaces.Box(
             low=-np.inf * np.ones(obs_dims),
             high=np.inf * np.ones(obs_dims),
@@ -79,8 +79,6 @@ class TaskEnv(BaseEnv):
         bounds = self.range_scale * self.joint_limits.copy()  # joint_limits is a property of BaseEnv
         low, high = bounds.T
         ###Center the last output around 0
-    
-
         low[-1] -= high[-1] / 2
         high[-1] -= high[-1] / 2
 
@@ -106,6 +104,15 @@ class TaskEnv(BaseEnv):
         self.previous_state = self.ik_policy.state
         
         return reward
+    
+    
+    def _get_reward_3(self,state,info,action)->float:
+        W=np.eye(8)*0.00001
+        reward_place = sum(info["scores"]) - sum(self.last_score)
+        reward_act=action.T @ W @ action
+        
+        return reward_act+reward_place
+
 
     def step(
         self, action: np.ndarray
@@ -121,7 +128,7 @@ class TaskEnv(BaseEnv):
             action_arm0=action, action_arm1=action_arm1
         )
 
-        reward = self._get_reward(state, info)
+        reward = self._get_reward_3(state, info,action)
         obs = self._process_observation(state)
         self.last_score = info["scores"].copy()
         return obs, reward, terminate, False, info

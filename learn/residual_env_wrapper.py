@@ -15,6 +15,7 @@ class ResidualEnvWrapper(gym.Env):
         self.action_space = gym.spaces.Box(low=low, high=high, dtype=np.float32)
         self.action_space = self.env.action_space  # residual has same shape
         self.baseline_action=np.zeros(8)
+        self.target_cube=np.zeros(3)
     def reset(self, **kwargs):
         '''
         Reset the environment and return the initial observation.
@@ -25,7 +26,7 @@ class ResidualEnvWrapper(gym.Env):
             The initial observation of the environment. Returned value is a tuple (<numpy_array>, <info_dict>).
         '''
         first_obs, info = self.env.reset(**kwargs)
-        first_obs_mod=np.hstack((first_obs,self.baseline_action))
+        first_obs_mod=np.hstack((first_obs,self.baseline_action,self.target_cube))
         # self.current_obs_stack = np.tile(first_obs[:, np.newaxis], (1, 4))  # (146, 4)
         # flattened_obs = self.current_obs_stack.flatten()  # shape (584,)
         return first_obs_mod, info
@@ -50,7 +51,10 @@ class ResidualEnvWrapper(gym.Env):
         final_action = np.clip( self.baseline_action + residual_action,low,high) #ensures that the sum is still in limits
         [obs, reward, terminate, status, info] = self.env.step(final_action)
         self.baseline_action = self.env.ik_policy.act()
-        obs_mod=np.hstack((obs, self.baseline_action))
+        if self.env.ik_policy.target_object is not None:
+            self.target_cube=self.env.ik_policy.target_object_pose[:3]
+
+        obs_mod=np.hstack((obs, self.baseline_action,self.target_cube))
         return obs_mod, reward, terminate, status, info
 
     def stack_observations(self, new_observation):

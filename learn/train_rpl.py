@@ -23,7 +23,7 @@ def main():
     args = parser.parse_args()
 
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 1_000_000
+    TOTAL_TIMESTEPS = 5_000
     LEARNING_RATE = 3e-4
     MODEL_NAME = args.model_name  # 'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
@@ -74,18 +74,19 @@ def main():
     # --- Initialize the agent ---
     if MODEL_NAME == "SAC":
         model = SAC(
-            "MlpPolicy",
-            wrapped_env,
-            device=device,
-            ent_coef="auto",  # Automatically adjust entropy coefficient
-            verbose=1,
-            learning_rate=LEARNING_RATE,
-            buffer_size=BUFFER_SIZE,
-            batch_size=BATCH_SIZE,
-            tau=TAU,
-            gamma=GAMMA,
-            policy_kwargs=dict(net_arch=[256, 256]),
-            tensorboard_log="./logs",  # synced automatically
+                    "MlpPolicy",
+                wrapped_env,
+                device=device,
+                ent_coef=0.05,  # fixed exploration weight
+                learning_rate=1e-4,
+                buffer_size=1_000_000,
+                batch_size=512,
+                tau=0.01,
+                gamma=0.99,
+                learning_starts=20_000,
+                policy_kwargs=dict(net_arch=[256, 256]),
+                tensorboard_log="./logs",
+                verbose=1,
         )
     elif MODEL_NAME == "DDPG":
         model = DDPG(
