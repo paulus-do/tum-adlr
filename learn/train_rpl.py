@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--wandb_on", action="store_true", default=False, help="Enable WandB logging")
     parser.add_argument("--vec_env", action="store_true", default=False, help="Use vectorized environments for training")
     parser.add_argument("--cuda", action="store_true", default=False, help="Use CUDA if available")
+    parser.add_argument("--baseline_model", action="store_true", default=False, help="Use baseline model for training")
     args = parser.parse_args()
 
     print(f"Training model: {args.model_name}, WandB logging: {args.wandb_on}, Vectorized env: {args.vec_env}, CUDA: {args.cuda}")
@@ -34,7 +35,7 @@ def main():
     # --- Hyperparameters ---
     TOTAL_TIMESTEPS = 10_000_000
     LEARNING_RATE = 3e-4
-    MODEL_NAME = args.model_name  # 'TD3' or "SAC" or "DDPG"
+    MODEL_NAME = args.model_name if not args.baseline_model else 'Baseline' #'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
     BATCH_SIZE = 256
     TAU = 0.005
@@ -90,7 +91,7 @@ def main():
 
     else:
         print("Using single environment instance for training.")
-        wrapped_env = ResidualEnvWrapper(TaskEnv(range_scale=0.01))
+        wrapped_env = ResidualEnvWrapper(TaskEnv(range_scale=0.01), baseline_model=args.baseline_model)
     
     # if AUGMENTED_ENV:
     #     # Use the augmented residual environment wrapper

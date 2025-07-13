@@ -33,7 +33,7 @@ class TaskEnv(BaseEnv):
             self.ik_policy = IKPolicy(self, arm_id=self.ik_policy_id)
 
         # Example custom observation and action spaces:
-        obs_dims = 2 * self.dof + 13 * self.max_num_objects + self.dof
+        obs_dims = 2 * self.dof + 13 * self.max_num_objects + self.dof + 3 # 6 is pos (1-3) and velocity of cube (4-6) 
         self.observation_space = spaces.Box(
             low=-np.inf * np.ones(obs_dims),
             high=np.inf * np.ones(obs_dims),
@@ -41,7 +41,7 @@ class TaskEnv(BaseEnv):
         )
 
         # Define the joint limits for the robot arms
-        self.range_scale = range_scale 
+        self.range_scale = range_scale
 
         self.action_space = spaces.Box(
             low=-np.ones(self.dof), high=np.ones(self.dof), dtype=np.float32
@@ -81,9 +81,8 @@ class TaskEnv(BaseEnv):
         action = np.clip(action, -1.0, 1.0)
         bounds = self.range_scale * self.joint_limits.copy()  # joint_limits is a property of BaseEnv
         low, high = bounds.T
-        ###Center the last output around 0
-    
 
+        ###Center the last output around 0
         low[-1] -= high[-1] / 2
         high[-1] -= high[-1] / 2
 
@@ -109,6 +108,13 @@ class TaskEnv(BaseEnv):
         self.previous_state = self.ik_policy.state
         
         return reward
+    
+    def _get_reward_3(self,state,info,action)->float:
+        W=np.eye(8)*0.00001
+        reward_place = sum(info["scores"]) - sum(self.last_score)
+        reward_act=action.T @ W @ action
+        
+        return reward_act+reward_place
 
     def step(
         self, action: np.ndarray
@@ -124,7 +130,7 @@ class TaskEnv(BaseEnv):
             action_arm0=action, action_arm1=action_arm1
         )
 
-        reward = self._get_reward(state, info)
+        reward = self._get_reward_3(state, info, action)
         obs = self._process_observation(state)
         self.last_score = info["scores"].copy()
         return obs, reward, terminate, False, info
