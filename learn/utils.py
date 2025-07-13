@@ -6,35 +6,7 @@ from learn.residual_env_wrapper import ResidualEnvWrapper
 import numpy as np
 import matplotlib.pyplot as plt
 import os, glob, wandb  # For Logging
-
-'''class CameraWrapper(gym.Wrapper):
-    """
-    Replaces env.render('rgb_array') by an off-screen render from a nicer camera.
-    Works with MuJoCo v2+ (camera_name *or* camera_id).
-    """
-    def __init__(
-        self,
-        env: gym.Env,
-        camera_name: str = "side",   # <-- pick the best-looking camera here
-        width: int = 640,
-        height: int = 480,
-    ):
-        super().__init__(env)
-        self.camera_name = camera_name
-        self.width = width
-        self.height = height
-
-    # ---------- the only method we override ----------
-    def render(self, mode="rgb_array", **kwargs):
-        if mode != "rgb_array":
-            # fallback to the original render for 'human' etc.
-            return self.env.render(mode=mode, **kwargs)
-
-        return self.env.sim.renderer.render_offscreen(
-            width=self.width,
-            height=self.height,
-            camera_name=self.camera_name,
-        ).copy()  # MuJoCo returns a reference; copy -> np.ndarray'''
+import time
 
 # Function to create a custom WandB callback for logging
 class CustomWandbCallback(BaseCallback):
@@ -56,6 +28,27 @@ class CustomWandbCallback(BaseCallback):
         }
         wandb.log({k: v for k, v in logs.items() if v is not None})
         return True
+
+class ThroughputCallback(BaseCallback):
+    def __init__(self, log_interval=10_000, wandb_on=True):
+        super().__init__()
+        self.log_interval = log_interval
+        self.wandb_on = wandb_on
+        self.start_time = None
+
+    def _on_training_start(self):
+        self.start_time = time.time()
+
+    def _on_step(self) -> bool:
+        if self.num_timesteps % self.log_interval == 0:
+            elapsed = time.time() - self.start_time
+            sps = self.num_timesteps / elapsed          # steps per second
+            if self.wandb_on:
+                wandb.log({"perf/steps_per_sec": sps}, step=self.num_timesteps)
+            else:
+                print(f"{self.num_timesteps:,} steps – {sps:.1f} steps/s")
+        return True
+
 
 def make_eval_env() -> gym.Env:
     """Return a brand-new env that already renders to rgb_array."""
@@ -131,7 +124,7 @@ def evaluate_agent(model, env, n_eval_episodes=5, render=False, wandb_on=False):
     rewards = []
 
     if render:
-        video_folder = "eval_videos_1.0(3)"
+        video_folder = "eval_videos"
         os.makedirs(video_folder, exist_ok=True)
         
         # Need to ensure the wrapped_env has render_mode
@@ -177,3 +170,10 @@ def evaluate_agent(model, env, n_eval_episodes=5, render=False, wandb_on=False):
         plt.clf()  # Clear the plot for next use
 
     return sum(rewards) / len(rewards) if rewards else 0
+
+def make_env_f():
+    # each call must create a *new* wrapped env
+    def _thunk():
+        base = TaskEnv(range_scale=0.01, render_mode="rgb_array")
+        return ResidualEnvWrapper(base)     # or Aug_ResidualEnvWrapper(...)
+    return _thunk

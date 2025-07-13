@@ -1,7 +1,7 @@
 # example of using gymnasium.vector to create a vectorized environment
 # for parallelizing training of agents
 import gymnasium as gym
-from task_env import TaskEnv
+from learn.task_env import TaskEnv
 import time
 
 
