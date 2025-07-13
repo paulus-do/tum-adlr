@@ -2,8 +2,10 @@
 
 import numpy as np
 import os
-os.environ["MUJOCO_GL"] = os.getenv("MUJOCO_GL", "osmesa")
-os.environ["PYOPENGL_PLATFORM"] = os.getenv("PYOPENGL_PLATFORM", "osmesa")
+# os.environ["MUJOCO_GL"] = os.getenv("MUJOCO_GL", "osmesa")
+# os.environ["PYOPENGL_PLATFORM"] = os.getenv("PYOPENGL_PLATFORM", "osmesa")
+os.environ["MUJOCO_GL"] = "egl"
+os.environ["PYOPENGL_PLATFORM"] = "egl"
 from typing import Any, Dict, Optional, Tuple
 from gymnasium import spaces
 
@@ -130,7 +132,8 @@ class TaskEnv(BaseEnv):
             action_arm0=action, action_arm1=action_arm1
         )
 
-        reward = self._get_reward_3(state, info, action)
+        reward = self._get_reward(state, info)
+        # reward = self._get_reward_3(state, info, action)
         obs = self._process_observation(state)
         self.last_score = info["scores"].copy()
         return obs, reward, terminate, False, info
@@ -148,39 +151,64 @@ class TaskEnv(BaseEnv):
 
         return obs, {}
 
+import os, time, tempfile, imageio, wandb
+from datetime import datetime
 
 if __name__ == "__main__":
-    import time
-    import imageio
 
-    render_mode = "rgb_array"  # "human" or "rgb_array"
+    render_mode = "rgb_array"          # keep frames off-screen
+    num_episodes = 100                 # how many demo episodes
+    video_every  = 20                  # upload cadence
 
     env = TaskEnv(render_mode=render_mode)
-    state, info = env.reset()
-    num_episodes = 5
+    env.reset()
 
-    frames = []
-    for e in range(num_episodes):
-        tick = time.time()
-        t = 0
-        while True:
-            t += 1
+    # -------- WandB ----------
+    run = wandb.init(
+        project="Residual_Policy_Learning",
+        entity="danivg",
+        name=f"Baseline_{datetime.now():%Y%m%d_%H%M%S}",
+        config=dict(num_episodes=num_episodes, render_mode=render_mode),
+    )
+
+    episode_rewards = []
+    frames = []                        # reused for each clip
+
+    for ep in range(1, num_episodes + 1):
+        obs, _ = env.reset()
+        done, total_reward = False, 0
+
+        tic = time.time()
+        while not done:
             action = env.ik_policy.act()
-            observation, reward, terminate, truncate, info = env.step(action)
-            if render_mode == "rgb_array":
+            obs, reward, done, _, info = env.step(action)
+            total_reward += reward
+
+            if ep % video_every == 0:              # collect frames only when needed
                 frame = env.render()
                 if frame is not None:
                     frames.append(frame)
-            if terminate:
-                print(
-                    f"Episode {e}, Score: {info['scores']}, FPS: {t / (time.time() - tick):.2f}"
-                )
-                env.reset()
-                break
 
-    if render_mode == "rgb_array" and frames:
-        video_path = "simulation_video.mp4"
-        imageio.mimsave(video_path, frames, fps=30)
-        print(f"Video saved to {video_path}")
+        fps = info.get("steps", 0) / max(1e-6, time.time() - tic)
+        print(f"Ep {ep:3d} | R={total_reward:.2f} | FPS={fps:5.1f}")
+
+        # --- WandB per-episode ---
+        wandb.log({"episode": ep, "reward": total_reward}, step=ep)
+        episode_rewards.append(total_reward)
+
+        # --- upload clip every N episodes ---
+        if ep % video_every == 0 and frames:
+            tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
+            imageio.mimsave(tmp.name, frames, fps=30)
+            wandb.log({f"video/ep_{ep}": wandb.Video(tmp.name, fps=30)})
+            tmp.close()
+            os.unlink(tmp.name)
+            frames.clear()                           # reuse the list
+
+    # -------- summary ----------
+    mean_r = sum(episode_rewards) / len(episode_rewards)
+    wandb.summary["mean_reward"] = mean_r
+    print(f"Mean reward over {num_episodes} eps: {mean_r:.2f}")
 
     env.close()
+    run.finish()
