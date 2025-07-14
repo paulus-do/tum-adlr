@@ -14,7 +14,7 @@ class TaskEnv(BaseEnv):
         self,
         render_mode: Optional[str] = None,
         seed: Optional[int] = None,
-        range_scale: float = 0.02
+        range_scale: float = 0.05
     ):
         """
         This class defines a custom task environment, including custom observation and action spaces,
@@ -25,6 +25,8 @@ class TaskEnv(BaseEnv):
 
         self.ik_policy_id = 0  # Here, IK policy controls arm 0
         self.previous_state = None  # For storing the previous state
+        self.next_state_machine=0
+
 
         if self.ik_policy_id is not None:
             self.ik_policy = IKPolicy(self, arm_id=self.ik_policy_id)
@@ -43,6 +45,7 @@ class TaskEnv(BaseEnv):
         self.action_space = spaces.Box(
             low=-np.ones(self.dof), high=np.ones(self.dof), dtype=np.float32
         )
+
 
     def _process_observation(self, state: np.ndarray) -> np.ndarray:
         """
@@ -109,11 +112,21 @@ class TaskEnv(BaseEnv):
     def _get_reward_3(self,state,info,action)->float:
         W=np.eye(8)*0.00001
         reward_place = sum(info["scores"]) - sum(self.last_score)
-        reward_act=action.T @ W @ action
+        penalise_act=action.T @ W @ action
         
-        return reward_act+reward_place
+        return -penalise_act + reward_place
 
+    def _get_reward_4(self,state,info,action)->float:
+        if self.ik_policy.state==self.next_state_machine:
+            reward_process=0.01
+        else:
+            reward_process=0
+        current_value=self.ik_policy.state.value
+        self.nex_state_machine=current_value + 1 if current_value !=6 else 0     # gets the next state
+        reward_place = sum(info["scores"]) - sum(self.last_score)
+        return reward_process+reward_place
 
+ 
     def step(
         self, action: np.ndarray
     ) -> Tuple[np.ndarray, float, bool, bool, Dict[str, Any]]:
@@ -128,7 +141,7 @@ class TaskEnv(BaseEnv):
             action_arm0=action, action_arm1=action_arm1
         )
 
-        reward = self._get_reward_3(state, info,action)
+        reward = self._get_reward_4(state, info,action)
         obs = self._process_observation(state)
         self.last_score = info["scores"].copy()
         return obs, reward, terminate, False, info
