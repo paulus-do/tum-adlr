@@ -171,9 +171,9 @@ def evaluate_agent(model, env, n_eval_episodes=5, render=False, wandb_on=False):
 
     return sum(rewards) / len(rewards) if rewards else 0
 
-def make_env_f():
+def make_env_f(range_scale=0.05, render_mode="rgb_array"):
     # each call must create a *new* wrapped env
     def _thunk():
-        base = TaskEnv(range_scale=0.01, render_mode="rgb_array")
+        base = TaskEnv(range_scale=range_scale, render_mode=render_mode)
         return ResidualEnvWrapper(base)     # or Aug_ResidualEnvWrapper(...)
     return _thunk

@@ -38,9 +38,10 @@ def main():
     LEARNING_RATE = 3e-4
     MODEL_NAME = args.model_name #'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
-    BATCH_SIZE = 256
+    BATCH_SIZE = 512
     TAU = 0.005
     GAMMA = 0.99
+    RANGE_SCALE = 0.02  # Range scale for the environment
 
     # --- Environment settings ---
     AUGMENTED_ENV = False  # Set to True if using the augmented residual wrapper
@@ -88,11 +89,11 @@ def main():
     if VECTORIZED_ENV:
         print("Using vectorized environment for training.")
         num_envs = 8
-        wrapped_env = SubprocVecEnv([make_env_f() for _ in range(num_envs)])
+        wrapped_env = SubprocVecEnv([make_env_f(range_scale=RANGE_SCALE) for _ in range(num_envs)])
 
     else:
         print("Using single environment instance for training.")
-        wrapped_env = ResidualEnvWrapper(TaskEnv(range_scale=0.01))
+        wrapped_env = ResidualEnvWrapper(TaskEnv(range_scale=RANGE_SCALE))
     
     # if AUGMENTED_ENV:
     #     # Use the augmented residual environment wrapper
@@ -106,7 +107,7 @@ def main():
             "MlpPolicy",
             wrapped_env,
             device=device,
-            ent_coef="auto",  # Automatically adjust entropy coefficient
+            ent_coef=0.05,  # Automatically adjust entropy coefficient
             verbose=1,
             learning_rate=LEARNING_RATE,
             buffer_size=BUFFER_SIZE,
@@ -237,6 +238,8 @@ if __name__ == "__main__":
     Try using vectorized environments to speed up training.
     Include information about the target object in the state space of the agent.
     Add reward if the ik_policy is progressing in changing states.
+    Fix the reward logging for parallel environments.
+    implement optuna training for hyperparameter optimization.
 
     Necessary exports in terminal:
     export MUJOCO_GL=egl

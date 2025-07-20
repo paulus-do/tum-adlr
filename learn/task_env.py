@@ -19,7 +19,7 @@ class TaskEnv(BaseEnv):
         self,
         render_mode: Optional[str] = None,
         seed: Optional[int] = None,
-        range_scale: float = 0.05
+        range_scale: float = 0.02
     ):
         """
         This class defines a custom task environment, including custom observation and action spaces,
@@ -29,7 +29,9 @@ class TaskEnv(BaseEnv):
         super().__init__(render_mode=render_mode, seed=seed)
 
         self.ik_policy_id = 0  # Here, IK policy controls arm 0
-        self.previous_state = None  # For storing the previous state
+        self.previous_state_machine = None  # For storing the previous state
+        self.next_state_machine=0
+
 
         if self.ik_policy_id is not None:
             self.ik_policy = IKPolicy(self, arm_id=self.ik_policy_id)
@@ -43,11 +45,12 @@ class TaskEnv(BaseEnv):
         )
 
         # Define the joint limits for the robot arms
-        self.range_scale = range_scale
+        self.range_scale = range_scale 
 
         self.action_space = spaces.Box(
             low=-np.ones(self.dof), high=np.ones(self.dof), dtype=np.float32
         )
+
 
     def _process_observation(self, state: np.ndarray) -> np.ndarray:
         """
@@ -83,7 +86,6 @@ class TaskEnv(BaseEnv):
         action = np.clip(action, -1.0, 1.0)
         bounds = self.range_scale * self.joint_limits.copy()  # joint_limits is a property of BaseEnv
         low, high = bounds.T
-
         ###Center the last output around 0
         low[-1] -= high[-1] / 2
         high[-1] -= high[-1] / 2
@@ -103,7 +105,7 @@ class TaskEnv(BaseEnv):
         reward -= 0.0001  # Time penalty per step
         
         # Penalty for staying in IDLE state
-        if self.ik_policy.state == PolicyState.IDLE and self.previous_state == PolicyState.IDLE:
+        if self.ik_policy.state == PolicyState.IDLE and self.previous_state_machine == PolicyState.IDLE:
             reward -= 0.01
 
         # Update previous state
@@ -111,12 +113,56 @@ class TaskEnv(BaseEnv):
         
         return reward
     
+    
     def _get_reward_3(self,state,info,action)->float:
         W=np.eye(8)*0.00001
         reward_place = sum(info["scores"]) - sum(self.last_score)
-        reward_act=action.T @ W @ action
+        penalise_act=action.T @ W @ action
         
-        return reward_act+reward_place
+        return -penalise_act + reward_place
+
+    def _get_reward_4(self,state,info,action)->float:
+        if self.ik_policy.state==self.next_state_machine:
+            reward_process=0.01
+        else:
+            reward_process=0
+        current_value=self.ik_policy.state.value
+        self.nex_state_machine=current_value + 1 if current_value !=6 else 0     # gets the next state
+        reward_place = sum(info["scores"]) - sum(self.last_score)
+        return reward_process+reward_place
+
+    def _get_reward_5(self,state,info,action)->float:
+        if self.ik_policy.state==self.next_state_machine:
+            reward_process=0.01
+        elif self.ik_policy.state==self.previous_state_machine:
+            reward_process= -0.01
+        else:
+            reward_process=0
+
+        current_value=self.ik_policy.state.value
+        self.nex_state_machine=current_value + 1 if current_value !=6 else 0     # gets the next state
+        self.previous_state_machine=current_value -1 if current_value !=0 else 6 # penalise jumping to idle
+        
+        reward_place = sum(info["scores"]) - sum(self.last_score)
+        return reward_process+reward_place
+
+    def _get_reward_6(self, state, info, action) -> float:
+        current_value = self.ik_policy.state.value
+    
+    # Reward for progressing through states (6→0 is good)
+        if current_value==self.next_state_machine:
+            reward_process=0.01
+    # Penalize moving to any smaller state (except 6→0 which is handled above)
+        elif current_value < self.previous_state:
+            reward_process = -0.01
+        else:
+            reward_process = 0
+
+        self.nex_state_machine=current_value + 1 if current_value !=6 else 0     # gets the next state
+        self.previous_state_machine=current_value -1 if current_value !=0 else 6 # penalise jumping to idle
+        
+        reward_place = sum(info["scores"]) - sum(self.last_score)
+        return reward_process + reward_place
 
     def step(
         self, action: np.ndarray
@@ -132,8 +178,7 @@ class TaskEnv(BaseEnv):
             action_arm0=action, action_arm1=action_arm1
         )
 
-        reward = self._get_reward(state, info)
-        # reward = self._get_reward_3(state, info, action)
+        reward = self._get_reward_5(state, info,action)
         obs = self._process_observation(state)
         self.last_score = info["scores"].copy()
         return obs, reward, terminate, False, info
