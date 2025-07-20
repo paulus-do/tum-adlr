@@ -34,14 +34,14 @@ def main():
     print(f"Training model: {args.model_name}, WandB logging: {args.wandb_on}, Vectorized env: {args.vec_env}, CUDA: {args.cuda}")
 
     # --- Hyperparameters ---
-    TOTAL_TIMESTEPS = 10_000_000
-    LEARNING_RATE = 3e-4
+    TOTAL_TIMESTEPS = 10_000
+    LEARNING_RATE = 1e-4
     MODEL_NAME = args.model_name #'TD3' or "SAC" or "DDPG"
     BUFFER_SIZE = 1_000_000
     BATCH_SIZE = 512
-    TAU = 0.005
+    TAU = 0.01
     GAMMA = 0.99
-    RANGE_SCALE = 0.02  # Range scale for the environment
+    RANGE_SCALE = 0.01  # Range scale for the environment
 
     # --- Environment settings ---
     AUGMENTED_ENV = False  # Set to True if using the augmented residual wrapper
@@ -114,6 +114,7 @@ def main():
             batch_size=BATCH_SIZE,
             tau=TAU,
             gamma=GAMMA,
+            learning_starts=20_000,  # Start learning after N steps
             policy_kwargs=dict(net_arch=[256, 256]),
             tensorboard_log="./logs",  # synced automatically
         )
