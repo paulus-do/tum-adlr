@@ -118,7 +118,6 @@ class WandbVideoCallback(BaseCallback):
                 )
         return True
 
-    
 # Function to evaluate the agent and return the mean reward
 def evaluate_agent(model, env, n_eval_episodes=5, render=False, wandb_on=False):
     rewards = []
