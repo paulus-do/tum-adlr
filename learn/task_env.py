@@ -178,7 +178,7 @@ class TaskEnv(BaseEnv):
             action_arm0=action, action_arm1=action_arm1
         )
 
-        reward = self._get_reward_5(state, info,action)
+        reward = self._get_reward_5(state, info, action)
         obs = self._process_observation(state)
         self.last_score = info["scores"].copy()
         return obs, reward, terminate, False, info

@@ -44,7 +44,7 @@ def main():
     RANGE_SCALE = 0.01  # Range scale for the environment
 
     # --- Environment settings ---
-    AUGMENTED_ENV = False  # Set to True if using the augmented residual wrapper
+    AUGMENTED_ENV = True  # Set to True if using the augmented residual wrapper
     STACK_LEN = 2  # Number of frames to stack for the augmented environment
     VECTORIZED_ENV = args.vec_env  # Use vectorized environments for parallel training
 
@@ -52,7 +52,7 @@ def main():
     if args.cuda:
         device = 'cuda' if torch.cuda.is_available() else 'cpu'
         if device == 'cpu':
-            print("CUDA is not available, falling back to CPU.")
+            raise ValueError("CUDA is not available, falling back to CPU.")
     else:
         device = 'cpu'
     print(f"Using device: {device}")
@@ -90,6 +90,7 @@ def main():
         print("Using vectorized environment for training.")
         num_envs = 8
         wrapped_env = SubprocVecEnv([make_env_f(range_scale=RANGE_SCALE) for _ in range(num_envs)])
+        wrapped_env = VecMonitor(wrapped_env)
 
     else:
         print("Using single environment instance for training.")
@@ -241,6 +242,10 @@ if __name__ == "__main__":
     Add reward if the ik_policy is progressing in changing states.
     Fix the reward logging for parallel environments.
     implement optuna training for hyperparameter optimization.
+
+    Finetune reward values with hyperparameter optimization.
+    Try varying the range so that it is small at the beginning and then increases.
+    Try reward number 6.
 
     Necessary exports in terminal:
     export MUJOCO_GL=egl
