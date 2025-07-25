@@ -19,7 +19,7 @@ import numpy as np
 from stable_baselines3.common.noise import NormalActionNoise
 import glfw
 
-from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback, make_env_f, ThroughputCallback
+from learn.utils import evaluate_agent, CustomWandbCallback, WandbVideoCallback, make_env_f, ThroughputCallback, VecEnvEpisodeTrackerCallback
 import argparse
 
 def main():
@@ -90,7 +90,6 @@ def main():
         print("Using vectorized environment for training.")
         num_envs = 8
         wrapped_env = SubprocVecEnv([make_env_f(range_scale=RANGE_SCALE) for _ in range(num_envs)])
-        wrapped_env = VecMonitor(wrapped_env)
 
     else:
         print("Using single environment instance for training.")
@@ -171,7 +170,7 @@ def main():
     )
 
     # if you also keep the metric callback:
-    callbacks = [ThroughputCallback(log_interval=20_000, wandb_on=wandb_on), CustomWandbCallback(), video_cb] if wandb_on else []
+    callbacks = [ThroughputCallback(log_interval=20_000, wandb_on=wandb_on), CustomWandbCallback(), VecEnvEpisodeTrackerCallback(wandb_on=wandb_on), video_cb] if wandb_on else []
     
      # --- Train with WandB callback ---
     model.learn(total_timesteps=TOTAL_TIMESTEPS, callback=callbacks)

@@ -26,6 +26,12 @@ class CustomWandbCallback(BaseCallback):
             "train/episode_length": self.locals.get("episode", {}).get("l", None),
             "train/mean_reward": self.locals.get("mean_reward", None),
         }
+
+        # Try to fetch score from infos, if available
+        infos = self.locals.get("infos", [])
+        if isinstance(infos, list) and len(infos) > 0 and "score" in infos[0]:
+            logs["train/score"] = infos[0]["score"]
+            
         wandb.log({k: v for k, v in logs.items() if v is not None})
         return True
 
@@ -49,6 +55,48 @@ class ThroughputCallback(BaseCallback):
                 print(f"{self.num_timesteps:,} steps – {sps:.1f} steps/s")
         return True
 
+class VecEnvEpisodeTrackerCallback(BaseCallback):
+    def __init__(self, wandb_on=True, verbose=0):
+        super().__init__(verbose)
+        self.wandb_on = wandb_on
+        self.episode_rewards = None
+        self.episode_lengths = None
+        self.episode_scores = None
+
+    def _on_training_start(self) -> None:
+        n_envs = self.training_env.num_envs
+        self.episode_rewards = np.zeros(n_envs)
+        self.episode_lengths = np.zeros(n_envs)
+        self.episode_scores = np.zeros(n_envs)
+
+    def _on_step(self) -> bool:
+        dones = self.locals["dones"]
+        rewards = self.locals["rewards"]
+        infos = self.locals["infos"]
+
+        self.episode_rewards += rewards
+        self.episode_lengths += 1
+
+        for i, done in enumerate(dones):
+            if done:
+                score = infos[i].get("score", 0)  # You must log this in env
+                self.episode_scores[i] = score
+
+                log_data = {
+                    "train/episode_reward": self.episode_rewards[i],
+                    "train/episode_length": self.episode_lengths[i],
+                    "train/score": score,
+                    "train/max_reward": np.max(self.episode_rewards),
+                    "train/mean_reward": np.mean(self.episode_rewards),
+                }
+
+                if self.wandb_on:
+                    wandb.log(log_data, step=self.num_timesteps)
+
+                self.episode_rewards[i] = 0
+                self.episode_lengths[i] = 0
+                self.episode_scores[i] = 0
+        return True
 
 def make_eval_env() -> gym.Env:
     """Return a brand-new env that already renders to rgb_array."""

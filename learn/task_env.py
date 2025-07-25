@@ -181,6 +181,7 @@ class TaskEnv(BaseEnv):
         reward = self._get_reward_5(state, info, action)
         obs = self._process_observation(state)
         self.last_score = info["scores"].copy()
+        info["score"] = sum(info["scores"])
         return obs, reward, terminate, False, info
 
     def reset(
