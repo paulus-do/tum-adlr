@@ -158,7 +158,7 @@ class TaskEnv(BaseEnv):
         else:
             reward_process = 0
 
-        self.nex_state_machine=current_value + 1 if current_value !=6 else 0     # gets the next state
+        self.next_state_machine=current_value + 1 if current_value !=6 else 0     # gets the next state
         self.previous_state_machine=current_value -1 if current_value !=0 else 6 # penalise jumping to idle
         
         reward_place = sum(info["scores"]) - sum(self.last_score)
