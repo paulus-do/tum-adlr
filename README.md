@@ -2,7 +2,7 @@
 
 This repository contains the ADLR Factory Environment.
 
-The project is about learning behaviors for a robot manipulator collecting objects from a conveyor belt and put them into a basket. 
+The project is about residual reinforcement learning for finetuning robot manipulator controlled via classical control
 
 The objective is to maximize the number of objects collected during an episode.
 The episode terminates when any object leaves the table area.
